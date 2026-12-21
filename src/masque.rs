@@ -632,9 +632,31 @@ fn h2_hdr_block(fields: &[Header]) -> Result<Vec<u8>> {
 /// Establish one edge connection: TCP + TLS + the client preface
 /// flight, then the shared demux reader and the PING keepalive.
 async fn h2_dial_edge(o: &Options) -> Result<Arc<H2Edge>> {
-    let tcp = TcpStream::connect(&o.host)
-        .await
-        .with_context(|| format!("dial {}", o.host))?;
+    // Prefer IPv4: hosts without a working IPv6 path otherwise stall on the
+    // first (v6) address until the connect timeout.
+    let mut addrs: Vec<std::net::SocketAddr> =
+        tokio::net::lookup_host(&o.host).await?.collect();
+    addrs.sort_by_key(|a| !a.is_ipv4());
+    let mut last = None;
+    let mut tcp = None;
+    for addr in addrs {
+        match tokio::time::timeout(
+            std::time::Duration::from_secs(10),
+            TcpStream::connect(addr),
+        )
+            .await
+        {
+            Ok(Ok(s)) => {
+                tcp = Some(s);
+                break;
+            }
+            Ok(Err(e)) => last = Some(anyhow!("dial {addr}: {e}")),
+            Err(_) => last = Some(anyhow!("dial {addr}: timeout")),
+        }
+    }
+    let tcp = tcp.ok_or_else(|| {
+        last.unwrap_or_else(|| anyhow!("dial {}: no address", o.host))
+    })?;
     tcp.set_nodelay(true).ok();
     let mut tls = tls_to_edge(tcp, o).await?;
 
