@@ -5,6 +5,7 @@ pub mod config;
 pub mod conf;
 pub mod daemon;
 pub mod goodconfig;
+pub mod happy_eyeballs;
 pub mod payload;
 pub mod masque;
 pub mod pins;

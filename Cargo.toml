@@ -10,6 +10,9 @@ name = "relayd"
 path = "src/main.rs"
 
 [dependencies]
+dns-lookup = "4"
+if-addrs = { version = "0.16", features = ["link-local"] }
+futures-util = "0.3"
 tokio = { version = "1", features = ["rt-multi-thread", "net", "io-util", "time", "sync", "macros", "process"] }
 tokio-rustls = "0.26"
 rustls = { version = "0.23", features = ["aws_lc_rs"] }
@@ -39,6 +42,9 @@ h3 = "0.0.8"
 h3-quinn = "0.0.10"
 quinn-proto = "0.11"
 toml = "0.8"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["test-util"] }
 
 [[example]]
 name = "direct_tls"
